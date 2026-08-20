@@ -93,7 +93,7 @@ function App() {
       return `${import.meta.env.VITE_API_BASE_URL}${path}`;
     }
     const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-    const host = isLocal ? 'http://127.0.0.1:8000' : 'https://geodrishti-backend.onrender.com';
+    const host = isLocal ? 'http://127.0.0.1:8000' : 'https://geodrishti-backend-4qcqiendnq-uc.a.run.app';
     return `${host}${path}`;
   };
 
