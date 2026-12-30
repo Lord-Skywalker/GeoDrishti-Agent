@@ -1,0 +1,69 @@
+{% extends "admin/base_site.html" %}
+{% load tz %}
+{% block dark-mode-vars %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block header %}
+<header class="desk"><a href="{% url 'admin:index' %}">GeoDrishti</a><span>Majuli, Assam</span></header>
+{% endblock %}
+{% block extrastyle %}
+{{ block.super }}
+<style>
+body,#container,#content,#content-main {background:#eff5f2;color:#173b37;font:16px/1.5 system-ui,sans-serif}
+#container {min-width:0}
+.desk,#content {box-sizing:border-box;width:100%;max-width:1080px;margin:0 auto;padding:0 16px}
+.desk {display:flex;align-items:center;justify-content:space-between;padding-block:22px;color:#135950;font-size:14px}
+body a:link,body a:visited {color:#085e56;font-weight:600;text-decoration:underline}
+.desk a:link,.desk a:visited {font-size:21px;letter-spacing:-.6px;text-decoration:none}
+#content h1 {font:700 30px/1.15 system-ui;color:#173b37;letter-spacing:-1px;margin:0 0 14px}
+#content p {font:inherit;color:#42605b;margin:8px 0}
+#content .module {background:transparent;margin:22px 0}
+#content .module h2 {background:transparent;color:#135950;font:bold 19px/1.5 system-ui;text-transform:none;letter-spacing:0;padding:0 0 8px}
+#content .module table {width:100%;table-layout:fixed;background:white;border-radius:12px}
+#content .module :is(th,td) {font:inherit;color:#173b37;overflow-wrap:anywhere;white-space:normal;padding:12px;vertical-align:top}
+#content .module tr {background:white}
+#content .module :is(input:not([type=hidden]),textarea) {width:100%!important;box-sizing:border-box;min-width:0!important;font:inherit;padding:10px;color:#173b37;background:#fff;border:1px solid #8dafaa;border-radius:8px}
+#content .module button {background:#135950;color:white;font:600 16px system-ui;width:100%;min-height:48px;margin-top:8px;border:0;border-radius:8px;cursor:pointer}
+#content .module button:hover {background:#08473f}
+#content .module td div {background:#eff5f2;padding:10px;border-radius:8px}
+#content .module td div strong {color:#135950}
+.quick {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+.quick a {background:white;padding:10px 14px;border:1px solid #afcbc4;border-radius:9px;text-decoration:none!important}
+@media(max-width:900px){
+ #content .module :is(table,tbody,tr,th,td) {display:block;width:auto;box-sizing:border-box;background:transparent}
+ #content .module thead {display:none}
+ #content .module tr {padding:15px;margin-bottom:12px;border:1px solid #d4e4de;border-radius:12px;background:white}
+ #content .module :is(th,td) {padding:3px 0;border:0}
+ #content .module th a {font-size:18px;display:block;padding-block:4px}
+ #content .module td:first-of-type {font-size:15px;color:#49635e}
+ #content .module td:first-of-type::before {content:"Waiting "}
+ #content .module td:nth-of-type(2)::before,#content .module td:nth-of-type(3)::before {display:block;font-size:15px;font-weight:650;margin:5px 0;color:#135950}
+ #content .module td:nth-of-type(2)::before {content:"Responsible team"}
+ #content .module td:nth-of-type(3)::before {content:"Next action"}
+}
+</style>
+{% endblock %}
+{% block content %}
+<p class="quick"><span>{{ total }} open reports · {{ checked|timezone:"Asia/Kolkata"|date:"d M Y H:i" }} IST</span> <a href="">Refresh</a></p>
+<p>Waiting time runs from submission. Oldest first within each group. <a href="{% url 'admin:api_floodreport_changelist' %}">All reports</a></p>
+<datalist id="teams">{% for row in groups.values %}{% for item in row %}{% if item.report.responsible_team %}<option value="{{ item.team }}"></option>{% endif %}{% endfor %}{% endfor %}</datalist>
+{% for label, rows in groups.items %}
+<div class="module" style="overflow:auto">
+<h2>{{ label }} · {{ rows|length }}</h2>
+{% if rows %}
+<table style="width:100%"><thead><tr><th>Report</th><th>Waiting</th><th>Responsible team</th><th>Next action</th></tr></thead>
+<tbody>{% for row in rows %}<tr><th><a href="{{ row.url }}">{{ row.place }}</a></th><td>{{ row.wait }}</td>{% if row.revision %}
+<td><input form="work-{{ row.report.pk }}" aria-label="Team for {{ row.place }}" name="responsible_team" value="{{ row.report.responsible_team }}" placeholder="Team name" maxlength="100" required list="teams"></td>
+<td><form id="work-{{ row.report.pk }}" method="post">
+{% csrf_token %}
+<input type="hidden" name="report" value="{{ row.report.pk }}">
+<input type="hidden" name="revision" value="{{ row.revision }}">
+<textarea aria-label="Next action for {{ row.place }}" name="action_note" rows="4" style="width:95%;min-width:210px" maxlength="500" placeholder="Next action and check-in time" required>{{ row.report.action_note }}</textarea>
+<br><button type="submit">{% if row.report.follow_up %}Save update{% else %}Assign team{% endif %}</button>
+</form></td>
+{% else %}<td>{{ row.team }}</td><td>{{ row.action }}{% if row.review_note %}<div style="margin-top:6px;overflow-wrap:anywhere"><strong>Review note</strong><br>{{ row.review_note|linebreaksbr }}</div>{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody></table>
+{% else %}<p>No outstanding reports in this group.</p>{% endif %}
+</div>
+{% endfor %}
+<footer class="quick" style="padding-bottom:24px">{{ user.get_username }} <a href="/">View site</a><a href="{% url 'admin:password_change' %}">Change password</a><form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button type="submit" style="padding:12px;background:white;color:#135950;border:1px solid #afcbc4;border-radius:8px;font:inherit">Log out</button></form></footer>
+{% endblock %}

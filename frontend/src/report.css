@@ -1,0 +1,9 @@
+.field .report {background:white;border-radius:12px;margin-top:18px;padding:16px;overflow-wrap:anywhere}
+.field .report summary {font-weight:650;color:#135950;cursor:pointer}
+.report fieldset {min-width:0;border:0;display:grid;gap:14px}
+.report label {font-weight:600}
+.report input:not([type=checkbox]),.report textarea {display:block;width:100%;min-width:0;padding:10px;border:1px solid #abc6bf;border-radius:8px;font:inherit;margin-top:4px}
+.report label.agree {font-weight:400}
+.report button[type=submit] {background:#135950;color:white}
+.report [role=alert] {color:#922f17}
+@media print {.report {display:none}}

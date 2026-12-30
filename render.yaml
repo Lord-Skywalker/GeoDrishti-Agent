@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: geodrishti-majuli
+    runtime: python
+    branch: deploy-majuli
+    plan: free
+    region: singapore
+    autoDeployTrigger: off
+    buildCommand: |
+      pip install -r backend/requirements-public.txt
+      npm ci --prefix frontend
+      npm --prefix frontend run build
+      python backend/manage.py collectstatic --noinput
+    startCommand: |
+      python backend/manage.py migrate --noinput &&
+      python backend/manage.py provision_reviewers &&
+      gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 3 --timeout 90 --chdir backend bhoomi_api.wsgi:application
+    healthCheckPath: /health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.12"
+      - key: NODE_VERSION
+        value: "22.16.0"
+      - key: DJANGO_SETTINGS_MODULE
+        value: bhoomi_api.public_settings
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: REVIEWER_HASHES
+        sync: false

@@ -1,0 +1,50 @@
+﻿.field {height:100dvh;overflow:auto;background:#eff5f2;color:#173b37;line-height:1.5}
+.field article {max-width:760px;margin:auto;padding:20px clamp(12px,4vw,36px)}
+.field header,.field .controls {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.field header {justify-content:space-between;margin-bottom:30px}
+.field small {letter-spacing:2px;font-weight:700}
+.field h1 {font-size:clamp(30px,6vw,46px);letter-spacing:-1.5px;margin-bottom:14px}
+.field button,.field select {font:inherit;border:1px solid #abc6bf;border-radius:8px;padding:9px 12px;background:white;color:inherit;cursor:pointer}
+.field select {flex:1;background:#135950;color:white}
+.field aside,.field section {padding:18px;border-radius:12px;margin:18px 0;background:#fff2cf}
+.field a {color:#085e56;font-weight:600}
+.field section {background:white}
+.field table {width:100%;border-collapse:collapse;text-align:right;margin:14px 0 24px;font-variant-numeric:tabular-nums}
+.field th,.field td {padding:10px 2px;border-bottom:1px solid #dae6e2}
+.field th:first-child,.field td:first-child {text-align:left}
+.field th,.field footer,.field section>p:first-child {font-size:14px;color:#49635e}
+.field p {margin:8px 0}
+.field h2 {font-size:21px}
+.field button:hover {background:#def1e9}
+@media print {body,.field {height:auto;overflow:visible;background:white}.field button {display:none}.field article {padding:0}}
+
+.field .villages {columns: 13rem; padding-left: 20px; margin: 12px 0; line-height: 1.8}
+.village-map {margin:20px 0;padding:16px 0;border-block:1px solid #dae6e2}.village-map select{max-width:100%}.village-map summary{cursor:pointer;color:#085e56}.village-map .leaflet-control a{padding:0}
+.field .native-replay {background:#f1f7f6;overflow-wrap:anywhere}
+.patch-layout {display:flex;align-items:center;flex-wrap:wrap;gap:16px}
+.patch-grid {display:grid;grid-template-columns:repeat(21,1fr);gap:1px;width:min(100%,188px);aspect-ratio:1}
+.native-replay td {font-size:14px}
+.feed-status {margin-top:16px;font-size:14px;overflow-wrap:anywhere}.feed-status summary{cursor:pointer;font-weight:600}
+
+.field article {max-width:760px}
+.field .desk-brand {margin:6px 0 26px;color:#135950}
+.desk-brand strong {font-size:21px;letter-spacing:-.6px}
+.desk-brand span {font-size:14px}
+.field h1 {margin:0 0 20px;line-height:1.15}
+.field .report {padding:0;margin:0;box-shadow:0 2px 8px #173b370c}
+.field .report summary,.field .staff-entry,.field .planning>summary {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:17px 16px;cursor:pointer;list-style:none;border-radius:12px;font-weight:650}
+.field summary::-webkit-details-marker {display:none}
+.field .report summary {background:#135950;color:white;font-size:18px}
+.field .report summary::after,.field .planning>summary::after {content:"+";font-size:22px;line-height:1}
+.field .report[open] summary::after,.field .planning[open]>summary::after {content:"−"}
+.field .report form,.field .report [role=status] {padding:12px 16px}
+.field .report fieldset {padding:0;margin:0;grid-template-columns:minmax(0,1fr)}
+.field .report input,.field .report textarea,.field .report label {box-sizing:border-box;min-width:0;max-width:100%;font-size:16px}
+.field .report button {min-height:46px;width:100%}
+.field .staff-entry {margin:12px 0;background:white;border:1px solid #afcbc4;text-decoration:none;font-size:18px}
+.field .staff-entry span {font-weight:500;font-size:14px}
+.field .alerts-link {margin:20px 0;font-size:15px}
+.field .planning {border-top:1px solid #bfd5cf}
+.field .planning>summary {padding-inline:0;color:#42605b}
+.field .controls {margin-top:14px}
+@media print {.field .staff-entry,.field .alerts-link,.field .planning>summary {display:none}}
