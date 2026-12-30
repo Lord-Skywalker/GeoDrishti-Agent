@@ -17,7 +17,7 @@ DATABASES = {
 if DATABASES["default"]["ENGINE"] != "django.db.backends.postgresql":
     raise ImproperlyConfigured("A persistent PostgreSQL database is required")
 DATABASES["default"]["OPTIONS"]["sslmode"] = "verify-full"
-DATABASES["default"]["OPTIONS"]["sslrootcert"] = "system"
+DATABASES["default"]["OPTIONS"]["sslrootcert"] = str(BASE_DIR / "supabase-ca.crt")
 DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = True
