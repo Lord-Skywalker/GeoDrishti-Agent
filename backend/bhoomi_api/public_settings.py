@@ -8,7 +8,7 @@ DEBUG = False
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 if len(SECRET_KEY) < 48 or SECRET_KEY.startswith("django-insecure-"):
     raise ImproperlyConfigured("Generate a strong production secret")
-ALLOWED_HOSTS = [os.environ.get("RENDER_EXTERNAL_HOSTNAME", "localhost")]
+ALLOWED_HOSTS = [os.environ.get("RAILWAY_PUBLIC_DOMAIN") or os.environ.get("RENDER_EXTERNAL_HOSTNAME", "localhost")]
 ROOT_URLCONF = "bhoomi_api.public_urls"
 CORS_ALLOWED_ORIGINS = []
 DATABASES = {

@@ -1,0 +1,12 @@
+**
+!backend/
+!backend/**
+!frontend/
+!frontend/**
+**/.env*
+**/*.sqlite*
+**/__pycache__
+**/node_modules
+**/dist
+**/media
+**/staticfiles
