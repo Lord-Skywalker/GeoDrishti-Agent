@@ -1,0 +1,31 @@
+name: Majuli pilot checks
+on:
+  schedule:
+    - cron: '23 1,9,17 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: majuli-pilot-checks
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.repository == 'Lord-Skywalker/GeoDrishti-Agent' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/operations
+      - name: Test monitoring logic
+        run: python3 -m unittest discover -s .github/operations
+      - name: Check Supabase Data API
+        env:
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: python3 .github/operations/pilot.py database
+      - name: Check Railway and handle trial expiry
+        if: '!cancelled()'
+        env:
+          RAILWAY_WORKSPACE_TOKEN: ${{ secrets.RAILWAY_WORKSPACE_TOKEN }}
+        run: python3 .github/operations/pilot.py railway
