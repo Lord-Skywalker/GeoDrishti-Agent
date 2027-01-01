@@ -23,20 +23,30 @@ class NoRedirect(http.HTTPRedirectHandler):
 
 def request(url, headers=None, data=None):
     req = http.Request(url, data=data, headers=headers or {})
-    with http.build_opener(NoRedirect).open(req, timeout=30) as response:
-        return json.load(response)
+    req.add_header("User-Agent", "GeoDrishti-Majuli/1.0 (GitHub Actions service monitor)")
+    try:
+        with http.build_opener(NoRedirect).open(req, timeout=30) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as err:
+        body = err.read(2048).lower()
+        for marker in (b"cloudflare", b"invalid api key", b"permission denied",
+                       b"not authorized", b"unauthorized", b"authentication", b"forbidden",
+                       b"insufficient", b"jwt", b"invalid token", b"not allowed"):
+            if marker in body:
+                print("API diagnostic:", marker.decode())
+        raise
 
 
 def database():
     key = os.environ["SUPABASE_PUBLISHABLE_KEY"]
     if not key.startswith("sb_publishable_"):
         raise ValueError("Expected a publishable key")
-    # PostgREST generates this API description from database metadata.
-    spec = request("https://hnoqcpewcvknknliqzwi.supabase.co/rest/v1/",
-                   {"apikey": key, "Accept": "application/openapi+json"})
-    if "paths" not in spec or "swagger" not in spec:
-        raise ValueError("Unexpected metadata")
-    print("Supabase Data API metadata available. No report rows requested.")
+    # Check the report table schema without fetching any records.
+    rows = request("https://hnoqcpewcvknknliqzwi.supabase.co/rest/v1/api_floodreport?select=id&limit=0",
+                   {"apikey": key, "Accept": "application/json"})
+    if rows != []:
+        raise ValueError("Unexpected response")
+    print("Supabase zero-row check passed.")
 
 
 def api(query, **variables):
