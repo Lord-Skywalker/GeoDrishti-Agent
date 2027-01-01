@@ -48,3 +48,38 @@ jobs:
             sleep 5
           done
           exit 1
+  alert:
+    needs: check
+    if: failure() && github.repository == 'Lord-Skywalker/GeoDrishti-Agent' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - name: Notify the pilot owner once per failed check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          failed=$(gh api "$repo/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --jq '.jobs[] | select(.name=="check") | .steps[] | select(.conclusion=="failure") | .name' || true)
+          checks=()
+          if grep -Fxq 'Check Railway and handle trial expiry' <<< "$failed"; then
+            checks+=("Railway Free transition or GeoDrishti availability")
+          fi
+          if grep -Fxq 'Check Supabase independently over verified TLS' <<< "$failed"; then
+            checks+=("Supabase connectivity")
+          fi
+          if (( ${#checks[@]} == 0 )); then checks+=("Monitoring workflow"); fi
+          since=$(gh api "$repo/actions/workflows/pilot.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].created_at // empty' || true)
+          existing=$(gh api --paginate "$repo/issues?state=open&per_page=100" --jq ".[] | select(.user.login==\"github-actions[bot]\" and .created_at > \"$since\") | .title" || true)
+          for check in "${checks[@]}"; do
+            title="[GeoDrishti] $check check failed"
+            if grep -Fxq "$title" <<< "$existing"; then
+              echo "Open alert already exists."
+              continue
+            fi
+            gh api --method POST "$repo/issues" -f title="$title" -f body="@Lord-Skywalker — $check check failed. [View the failed run]($run)." --jq '.html_url'
+          done

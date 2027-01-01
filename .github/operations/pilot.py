@@ -137,12 +137,20 @@ def railway(today):
     if today > END:
         health()
         return reviewer_route()
-    if today == END and dt.datetime.now(dt.timezone.utc).hour >= 17:
-        retire_token()
-        return health()
+    final_check = today == END and dt.datetime.now(dt.timezone.utc).hour >= 17
     if not os.environ.get("RAILWAY_WORKSPACE_TOKEN"):
         raise ValueError("Transition token unavailable")
     workspace, sub, deployment = status()
+    if final_check:
+        try:
+            if (workspace["plan"] != "FREE" or sub != "free"
+                    or workspace["customer"]["isTrialing"] is not False):
+                raise ValueError("Free transition unconfirmed")
+            action(workspace, sub, deployment)
+            health()
+            return reviewer_route()
+        finally:
+            retire_token()
     task = action(workspace, sub, deployment)
     if task == "free":
         result = api("""mutation FreeOnly($id:String!) {
@@ -170,7 +178,7 @@ def railway(today):
         raise ValueError("Deployment did not become ready")
     if deployment["status"] not in ("SUCCESS", "SLEEPING"):
         raise ValueError("Check service in Railway")
-    if deployment["status"] == "SUCCESS":
+    if deployment["status"] == "SUCCESS" or sub == "free":
         health()
         reviewer_route()
     else:
@@ -181,5 +189,13 @@ if __name__ == "__main__":
     try:
         railway(dt.datetime.now(dt.timezone.utc).date())
     except Exception as exc:
+        if type(exc) is ValueError and str(exc) in {
+            "Free plan not confirmed", "Check plan transition", "Unexpected plan",
+            "Free allowance exhausted", "Free transition unconfirmed",
+            "Unexpected health response", "Missing reviewer login redirect",
+            "Deployment did not become ready", "Check service in Railway",
+            "Transition token unavailable", "Token cleanup failed", "Ambiguous expiry",
+        }:
+            print("::error::", str(exc))
         print("::error::Check failed:", sys.argv[1], type(exc).__name__, getattr(exc, "code", ""))
         sys.exit(1)

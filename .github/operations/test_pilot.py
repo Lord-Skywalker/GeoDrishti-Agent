@@ -66,6 +66,31 @@ class Tests(unittest.TestCase):
                 pilot.railway(dt_before_end())
             self.assertEqual(api.call_count, 1)
 
+    @patch.dict("os.environ", RAILWAY_WORKSPACE_TOKEN="temporary")
+    def test_free_sleep_probes_reviewer(self):
+        self.customer.update(isTrialing=False)
+        self.w["plan"] = "FREE"
+        with patch.object(pilot, "status", return_value=(self.w, "free", self.d)), \
+                patch.object(pilot, "health") as health, patch.object(pilot, "reviewer_route") as route:
+            pilot.railway(dt_before_end())
+            health.assert_called_once()
+            route.assert_called_once()
+
+    def test_after_expiry_outage_fails_without_token(self):
+        with patch.object(pilot, "health", side_effect=TimeoutError), patch.object(pilot, "api") as api:
+            with self.assertRaises(TimeoutError):
+                pilot.railway(pilot.END + pilot.dt.timedelta(days=1))
+            api.assert_not_called()
+
+    @patch.dict("os.environ", RAILWAY_WORKSPACE_TOKEN="temporary")
+    def test_unconfirmed_final_plan_fails(self):
+        with patch.object(pilot, "status", return_value=(self.w, "trial", self.d)), \
+                patch.object(pilot.dt, "datetime") as clock, patch.object(pilot, "retire_token") as retire:
+            clock.now.return_value.hour = 17
+            with self.assertRaisesRegex(ValueError, "Free transition unconfirmed"):
+                pilot.railway(pilot.END)
+            retire.assert_called_once()
+
     def test_no_other_token_cleanup(self):
         with patch.object(pilot, "api", return_value={
                 "workspaceApiTokens": {"edges": [{"node": {
