@@ -20,12 +20,31 @@ jobs:
           sparse-checkout: .github/operations
       - name: Test monitoring logic
         run: python3 -m unittest discover -s .github/operations
-      - name: Check Supabase Data API
-        env:
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-        run: python3 .github/operations/pilot.py database
       - name: Check Railway and handle trial expiry
-        if: '!cancelled()'
         env:
           RAILWAY_WORKSPACE_TOKEN: ${{ secrets.RAILWAY_WORKSPACE_TOKEN }}
         run: python3 .github/operations/pilot.py railway
+      - name: Check Supabase independently over verified TLS
+        if: '!cancelled()'
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_MONITOR_PASSWORD }}
+          PGUSER: geodrishti_monitor.hnoqcpewcvknknliqzwi
+          PGHOST: aws-0-ap-south-1.pooler.supabase.com
+          PGPORT: '5432'
+          PGDATABASE: postgres
+          PGSSLMODE: verify-full
+          PGSSLROOTCERT: .github/operations/supabase-ca.crt
+          PGCONNECT_TIMEOUT: '15'
+        run: |
+          if [ -z "$PGPASSWORD" ]; then
+            echo "::warning::Database monitor is not configured."
+            exit 0
+          fi
+          for attempt in 1 2 3; do
+            if psql -XAtw -v ON_ERROR_STOP=1 -c "SELECT current_user = 'geodrishti_monitor' AND NOT has_table_privilege(current_user, 'public.api_floodreport', 'SELECT') AND to_regclass('public.api_floodreport') IS NOT NULL" | grep -qx t; then
+              echo "Supabase schema and access check passed."
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1

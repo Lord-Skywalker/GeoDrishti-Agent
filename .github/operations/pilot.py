@@ -37,18 +37,6 @@ def request(url, headers=None, data=None):
         raise
 
 
-def database():
-    key = os.environ["SUPABASE_PUBLISHABLE_KEY"]
-    if not key.startswith("sb_publishable_"):
-        raise ValueError("Expected a publishable key")
-    # Check the report table schema without fetching any records.
-    rows = request("https://hnoqcpewcvknknliqzwi.supabase.co/rest/v1/api_floodreport?select=id&limit=0",
-                   {"apikey": key, "Accept": "application/json"})
-    if rows != []:
-        raise ValueError("Unexpected response")
-    print("Supabase zero-row check passed.")
-
-
 def api(query, **variables):
     data = request("https://backboard.railway.com/graphql/v2", {
         "Authorization": "Bearer " + os.environ["RAILWAY_WORKSPACE_TOKEN"],
@@ -72,9 +60,15 @@ def status():
     project = result["project"]
     workspace = project["workspace"]
     deploy = result["serviceInstance"]["latestDeployment"]
-    if (project["id"], workspace["id"], deploy["serviceId"], deploy["environmentId"]) != (
-            PROJECT, WORKSPACE, SERVICE, ENV):
+    if (project["id"], workspace["id"]) != (PROJECT, WORKSPACE):
         raise ValueError("Wrong deployment scope")
+    if deploy is None:
+        # A stopped service can lose its latest-deployment pointer.
+        deploy = api("""query Original($id:String!){
+            deployment(id:$id){id status serviceId environmentId}
+        }""", id=RELEASE)["deployment"]
+    if (deploy["serviceId"], deploy["environmentId"]) != (SERVICE, ENV):
+        raise ValueError("Wrong service scope")
     print("Plan:", workspace["plan"], "subscription:", project["subscriptionType"],
           "trial days:", workspace["customer"]["trialDaysRemaining"], "deployment:", deploy["status"])
     return workspace, project["subscriptionType"], deploy
@@ -86,18 +80,52 @@ def health():
     print("GeoDrishti health endpoint passed.")
 
 
+def reviewer_route():
+    try:
+        request(SITE + "/admin/api/floodreport/handover/")
+    except urllib.error.HTTPError as exc:
+        if exc.code == 302 and exc.headers.get("Location", "").startswith(
+                "/admin/login/?next=/admin/api/floodreport/handover/"):
+            print("Reviewer queue requires authentication as expected.")
+            return
+        raise
+    raise ValueError("Missing reviewer login redirect")
+
+
+def retire_token():
+    tokens = api("""query TemporaryKey($id:String!) {
+        workspaceApiTokens(workspaceId:$id,first:100){
+            edges{node{id name workspaceId displayToken}}
+        }
+    }""", id=WORKSPACE)["workspaceApiTokens"]["edges"]
+    matching = [edge["node"] for edge in tokens
+                if edge["node"]["workspaceId"] == WORKSPACE
+                and edge["node"]["name"] == "GeoDrishti Free transition - remove after trial"
+                and edge["node"]["displayToken"].endswith(os.environ["RAILWAY_WORKSPACE_TOKEN"][-4:])]
+    if len(matching) != 1:
+        raise ValueError("Check temporary token scope")
+    result = api("""mutation RemoveTemporaryKey($id:String!, $workspace:String!) {
+        workspaceApiTokenDelete(id:$id, workspaceId:$workspace)
+    }""", id=matching[0]["id"], workspace=WORKSPACE)
+    if result["workspaceApiTokenDelete"] is not True:
+        raise ValueError("Token cleanup failed")
+    print("Temporary transition token revoked.")
+
+
 def action(workspace, subscription, deployment):
     customer = workspace["customer"]
-    if workspace["plan"] != "FREE" or subscription not in ("trial", "free"):
+    if subscription == "trial" and workspace["plan"] in ("HOBBY", "FREE"):
+        if customer["isTrialing"] is True:
+            return "monitor"
+        if customer["isTrialing"] is False and customer["trialDaysRemaining"] == 0:
+            return "free"
+        raise ValueError("Ambiguous expiry")
+    if workspace["plan"] != "FREE" or subscription != "free":
         raise ValueError("Unexpected plan")
     if customer["isTrialing"] is True:
         return "monitor"
     if customer["isTrialing"] is not False:
         raise ValueError("Unknown trial state")
-    if subscription == "trial":
-        if customer["trialDaysRemaining"] == 0:
-            return "free"
-        raise ValueError("Ambiguous expiry")
     if customer["hasExhaustedFreePlan"]:
         raise ValueError("Free allowance exhausted")
     if deployment["status"] == "REMOVED" and deployment["id"] == RELEASE:
@@ -107,7 +135,13 @@ def action(workspace, subscription, deployment):
 
 def railway(today):
     if today > END:
+        health()
+        return reviewer_route()
+    if today == END and dt.datetime.now(dt.timezone.utc).hour >= 17:
+        retire_token()
         return health()
+    if not os.environ.get("RAILWAY_WORKSPACE_TOKEN"):
+        raise ValueError("Transition token unavailable")
     workspace, sub, deployment = status()
     task = action(workspace, sub, deployment)
     if task == "free":
@@ -126,22 +160,26 @@ def railway(today):
             deploymentRedeploy(id:$id,usePreviousImageTag:true){id}
         }""", id=RELEASE)
         print("Requested redeployment of the original pilot image on Free.")
-        time.sleep(25)
-        return health()
+        for _ in range(8):
+            time.sleep(12)
+            try:
+                health()
+                return reviewer_route()
+            except (urllib.error.URLError, TimeoutError):
+                continue
+        raise ValueError("Deployment did not become ready")
     if deployment["status"] not in ("SUCCESS", "SLEEPING"):
         raise ValueError("Check service in Railway")
     if deployment["status"] == "SUCCESS":
         health()
+        reviewer_route()
     else:
         print("Normal sleep. No restart requested.")
 
 
 if __name__ == "__main__":
     try:
-        if sys.argv[1] == "database":
-            database()
-        else:
-            railway(dt.datetime.now(dt.timezone.utc).date())
+        railway(dt.datetime.now(dt.timezone.utc).date())
     except Exception as exc:
         print("::error::Check failed:", sys.argv[1], type(exc).__name__, getattr(exc, "code", ""))
         sys.exit(1)
